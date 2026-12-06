@@ -120,7 +120,8 @@ def contrast_with_white(color: str) -> float:
 def check(root: Path) -> int:
     errors: list[str] = []
     warnings: list[str] = []
-    pages = sorted([root / "index.html", *root.glob("*/index.html"), root / "404.html"])
+    pages = sorted([root / "index.html", *root.glob("*/index.html"),
+                    *root.glob("*/*/index.html"), root / "404.html"])
     pages = [page for page in pages if page.is_file()]
     local_refs = 0
 

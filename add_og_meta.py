@@ -69,7 +69,8 @@ def main() -> int:
     args = parser.parse_args()
     base = (args.base or "").rstrip("/")
 
-    pages = sorted([ROOT / "index.html", *ROOT.glob("*/index.html")])
+    pages = sorted([ROOT / "index.html", *ROOT.glob("*/index.html"),
+                    *ROOT.glob("*/*/index.html")])
     for page in pages:
         text = page.read_text(encoding="utf-8")
         stripped = OG_BLOCK_RE.sub("", text)
