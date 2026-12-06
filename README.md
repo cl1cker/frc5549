@@ -32,26 +32,12 @@ python3 add_og_meta.py --base https://<username>.github.io/<repo>
 It is idempotent — re-run it after renaming pages or changing the base URL.
 Run it with no argument to strip those URL-dependent pieces instead.
 
-### Slug ↔ season cheat sheet
+### Folder naming
 
-Some folder names are leftovers from Squarespace and do not match their content:
-
-| Folder | What it is |
-| --- | --- |
-| `new-page-1` … `new-page-4` | Robots: 2026 Solaris, 2025 Scylla, (2025 backup), 2024 Siren |
-| `selqet`, `2022-pandora`, `2021-game-design`, `2020-manticore` | Robots 2023–2020 |
-| `gemini`, `toothpick`, `guillotine`, `kraken`, `lady-guinevere`, `cassie` | Robots 2019–2015 |
-| `20262027-leadership`, `25-26-leadership` | Leadership 2026-27, 2025-26 |
-| `new-page-2` | 2024-2025 Leadership |
-| `20232024-leadership` … `20212022-leadership` | Leadership 2023-24 … 2021-22 |
-| `2020-2021-leadership`, `2019-2020-team`, `team`, `about` | Leadership 2020-21, 2019-20, 2018-19, 2017-18 |
-| `20252026`, `20242025`, `20232024` | Galleries 2025-26 … 2023-24 |
-| `20212022` | Gallery **2022-2023** |
-| `new-page`, `2019-gallery`, `2018-gallery`, `2017-gallery` | Galleries 2019-20, 2018-19, 2017-18, 2016-17 |
-| `animations` | Animation gallery |
-
-When you rename a folder, update every page that links to it — then run
-`python3 check_site.py` to catch broken links.
+Page folders use season slugs like `2026-solaris`, `2025-2026-leadership`, or
+`2022-2023` (gallery) — pick a matching name for any new page. When you rename
+a folder, update every page that links to it, then run `python3 check_site.py`
+to catch broken links.
 
 Layouts are responsive grids; the countdown and centered banner are local. All
 links and assets are relative, so both `https://<username>.github.io/<repo>/`

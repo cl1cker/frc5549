@@ -25,7 +25,7 @@ from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent
 SITE_NAME = "Gryphon Robotics"
-OG_IMAGE = "assets/images/Screenshot+2025-12-04+at+9.55.55-PM-Photoroom.png"
+OG_IMAGE = "assets/images/Screenshot-2025-12-04-at-9.55.55-PM-Photoroom.png"
 
 TITLE_RE = re.compile(r"<title>(.*?)</title>", re.S)
 DESC_RE = re.compile(r'<meta name="description" content="(.*?)">', re.S)
