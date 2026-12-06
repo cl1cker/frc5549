@@ -8,10 +8,12 @@ Uses only the Python standard library.
 from __future__ import annotations
 
 import argparse
+import calendar
 import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
@@ -25,6 +27,15 @@ RUNTIME_MARKERS = ("squarespace", "sqs-", "logwork")
 EXTERNAL_PREFIXES = ("http://", "https://", "//", "mailto:", "tel:", "data:", "#")
 FILENAME_ALT = re.compile(r"\.(jpe?g|png|gif|webp|ico|bmp)$", re.I)
 GENERIC_IFRAME_TITLES = {"embedded video", "video", "iframe"}
+PLACEHOLDER_RE = re.compile(r"\(\s*(?:insert|todo|fixme|placeholder|lorem)\b", re.I)
+DEADLINE_RE = re.compile(r'data-deadline="(\d+)"')
+DATE_TEXT_RE = re.compile(
+    r"(?P<dow>Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), "
+    r"(?P<month>January|February|March|April|May|June|July|August|September|October|November|December) "
+    r"(?P<day>\d{1,2}), (?P<year>\d{4})\s*\u00b7\s*(?P<hour>\d{1,2}):(?P<min>\d{2}) "
+    r"(?P<ampm>AM|PM) (?P<tz>EST|EDT)")
+BIG_IMAGE_BYTES = 500_000
+BIG_PDF_BYTES = 5_000_000
 
 
 class PageParser(HTMLParser):
@@ -108,12 +119,16 @@ def contrast_with_white(color: str) -> float:
 
 def check(root: Path) -> int:
     errors: list[str] = []
+    warnings: list[str] = []
     pages = sorted([root / "index.html", *root.glob("*/index.html"), root / "404.html"])
     pages = [page for page in pages if page.is_file()]
     local_refs = 0
 
     def fail(page: Path, message: str) -> None:
         errors.append(f"{page.relative_to(root)}: {message}")
+
+    def warn(page: Path, message: str) -> None:
+        warnings.append(f"{page.relative_to(root)}: {message}")
 
     if not (root / "404.html").is_file():
         errors.append("404.html: missing custom not-found page")
@@ -123,6 +138,38 @@ def check(root: Path) -> int:
         parser = PageParser()
         parser.feed(html)
         parser.finish()
+
+        if PLACEHOLDER_RE.search(html):
+            fail(page, "placeholder text found ((insert...)/(TODO)/(lorem)...)")
+
+        deadline = DEADLINE_RE.search(html)
+        date_text = DATE_TEXT_RE.search(html)
+        if deadline and date_text:
+            group = date_text.groupdict()
+            try:
+                from zoneinfo import ZoneInfo
+                local = datetime.fromtimestamp(int(deadline.group(1)),
+                                               ZoneInfo("America/New_York"))
+                zone_name = "EDT" if local.dst() else "EST"
+            except ImportError:
+                # No zoneinfo (Python < 3.9): fall back to fixed EST (UTC-5),
+                # which is correct for the January/February kickoff dates.
+                if group["tz"] != "EST":
+                    continue  # cannot verify an EDT date without a tz database
+                local = datetime.utcfromtimestamp(int(deadline.group(1))) \
+                    - timedelta(hours=5)
+                zone_name = "EST"
+            hour = local.hour % 12 or 12
+            matches = (group["dow"] == calendar.day_name[local.weekday()]
+                       and group["month"] == calendar.month_name[local.month]
+                       and int(group["day"]) == local.day
+                       and int(group["year"]) == local.year
+                       and int(group["hour"]) == hour
+                       and int(group["min"]) == local.minute
+                       and group["ampm"] == ("AM" if local.hour < 12 else "PM")
+                       and group["tz"] == zone_name)
+            if not matches:
+                fail(page, "countdown-date text does not match data-deadline timestamp")
 
         if parser.unbalanced:
             fail(page, f"unbalanced HTML: {', '.join(parser.unbalanced[:5])}")
@@ -191,6 +238,18 @@ def check(root: Path) -> int:
             elif contrast_with_white(match.group(1)) < 4.5:
                 fail(css_path, f"{variable} fails 4.5:1 contrast on white")
 
+    assets = root / "assets"
+    if assets.is_dir():
+        for path in sorted(assets.rglob("*")):
+            if not path.is_file():
+                continue
+            suffix = path.suffix.lower()
+            size = path.stat().st_size
+            if suffix in {".jpg", ".jpeg", ".png", ".gif", ".bmp"} and size > BIG_IMAGE_BYTES:
+                warn(path, f"image is {size / 1_000_000:.1f} MB (consider resizing/compressing)")
+            elif suffix == ".pdf" and size > BIG_PDF_BYTES:
+                warn(path, f"PDF is {size / 1_000_000:.1f} MB (consider compressing)")
+
     js_path = root / "assets/js/site.js"
     runner = shutil.which("node") or shutil.which("nodejs")
     if js_path.is_file() and runner:
@@ -199,6 +258,11 @@ def check(root: Path) -> int:
         if result.returncode:
             detail = result.stderr.strip().splitlines()[0] if result.stderr.strip() else "syntax error"
             fail(js_path, detail)
+
+    for warning in warnings:
+        print(f"WARN: {warning}")
+    if len(warnings) > 20:
+        print(f"  ... and {len(warnings) - 20} more warnings")
 
     if errors:
         print(f"FAIL: {len(errors)} issue(s)")
