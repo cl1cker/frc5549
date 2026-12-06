@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cl1cker.github.io/frc5549/sitemap.xml
