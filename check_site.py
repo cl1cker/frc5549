@@ -36,6 +36,60 @@ DATE_TEXT_RE = re.compile(
     r"(?P<ampm>AM|PM) (?P<tz>EST|EDT)")
 BIG_IMAGE_BYTES = 500_000
 BIG_PDF_BYTES = 5_000_000
+WORD_CHAR = re.compile(r"[A-Za-z0-9]")
+CLOSE_TAG = re.compile(r"</[a-z]+>")
+OPEN_TAG = re.compile(r"<[^>]+>")
+ANCHOR = re.compile(r"<a\b[^>]*>.*?</a>", re.S)
+
+
+def _first_text_char(text: str) -> str:
+    """First character of the first text run, skipping leading opening tags.
+    Stops at a closing tag: text after </li> etc. belongs to another element."""
+    pos = 0
+    while pos < len(text):
+        if text[pos] != "<":
+            break
+        if text[pos:pos + 2] == "</":
+            break
+        opening = OPEN_TAG.match(text, pos)
+        if opening:
+            pos = opening.end()
+        else:
+            break
+    return text[pos] if pos < len(text) else ""
+
+
+def _last_text_char(text: str) -> str:
+    """Last character of the last text run, skipping trailing tags."""
+    pos = len(text)
+    moved = True
+    while moved:
+        moved = False
+        for closing in CLOSE_TAG.finditer(text):
+            if closing.end() == pos:
+                pos = closing.start()
+                moved = True
+                break
+    return text[pos - 1] if pos > 0 else ""
+
+
+def adjacent_link_words(html_text: str) -> list[str]:
+    """Find word characters touching an anchor with no whitespace between,
+    looking through intervening inline tags (e.g. here</strong></a><strong>to)."""
+    issues = []
+    for match in ANCHOR.finditer(html_text):
+        inner = match.group(0)
+        body = inner[inner.index(">") + 1:-len("</a>")]
+        before = html_text[:match.start()]
+        after = html_text[match.end():]
+        for left, right, boundary in (
+            (_last_text_char(before), _first_text_char(body), "<a>"),
+            (_last_text_char(body), _first_text_char(after), "</a>"),
+        ):
+            if left and right and WORD_CHAR.match(left) and WORD_CHAR.match(right):
+                issues.append(f"words touch link at {boundary}: "
+                              f"...{left}{right}...")
+    return issues
 
 
 class PageParser(HTMLParser):
@@ -142,6 +196,9 @@ def check(root: Path) -> int:
 
         if PLACEHOLDER_RE.search(html):
             fail(page, "placeholder text found ((insert...)/(TODO)/(lorem)...)")
+
+        for issue in adjacent_link_words(html):
+            fail(page, issue)
 
         deadline = DEADLINE_RE.search(html)
         date_text = DATE_TEXT_RE.search(html)
