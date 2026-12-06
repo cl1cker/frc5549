@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://frc5549robotics.github.io/sitemap.xml
