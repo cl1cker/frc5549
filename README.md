@@ -17,8 +17,32 @@ converter and raw scrape are historical artifacts kept on the
 - `404.html` — custom not-found page
 - `check_site.py` — stdlib validator for links, structure, and contrast
 
-Generated pages already have one `<h1>`, a meta description, and non-filename
-alt text — keep those when editing by hand.
+Generated pages already have one `<h1>`, a meta description, Open Graph tags,
+and non-filename alt text — keep those when editing by hand. `add_og_meta.py`
+is a one-time helper that backfilled the `og:` tags and wrote `sitemap.xml` /
+`robots.txt`; it is idempotent and safe to re-run after adding a page only if
+you also add that page to `sitemap.xml` (or regenerate both together).
+
+### Slug ↔ season cheat sheet
+
+Some folder names are leftovers from Squarespace and do not match their content:
+
+| Folder | What it is |
+| --- | --- |
+| `new-page-1` … `new-page-4` | Robots: 2026 Solaris, 2025 Scylla, (2025 backup), 2024 Siren |
+| `selqet`, `2022-pandora`, `2021-game-design`, `2020-manticore` | Robots 2023–2020 |
+| `gemini`, `toothpick`, `guillotine`, `kraken`, `lady-guinevere`, `cassie` | Robots 2019–2015 |
+| `20262027-leadership`, `25-26-leadership` | Leadership 2026-27, 2025-26 |
+| `new-page-2` | 2024-2025 Leadership |
+| `20232024-leadership` … `20212022-leadership` | Leadership 2023-24 … 2021-22 |
+| `2020-2021-leadership`, `2019-2020-team`, `team`, `about` | Leadership 2020-21, 2019-20, 2018-19, 2017-18 |
+| `20252026`, `20242025`, `20232024` | Galleries 2025-26 … 2023-24 |
+| `20212022` | Gallery **2022-2023** |
+| `new-page`, `2019-gallery`, `2018-gallery`, `2017-gallery` | Galleries 2019-20, 2018-19, 2017-18, 2016-17 |
+| `animations` | Animation gallery |
+
+When you rename a folder, update every page that links to it — then run
+`python3 check_site.py` to catch broken links.
 
 Layouts are responsive grids; the countdown and centered banner are local. All
 links and assets are relative, so both `https://<username>.github.io/<repo>/`
@@ -41,7 +65,9 @@ GitHub republishes automatically. No Jekyll or Actions workflow is needed.
 
 ## Day-to-day edits
 
-1. `git pull`
+1. First checkout only: `git clone --depth 1 <repo-url>` — `main` still carries
+   the original Squarespace scrape in its history, so a full clone is ~185 MB.
+   (`git pull` works fine on a shallow clone.)
 2. Edit `index.html`, `<slug>/index.html`, or files under `assets/`.
 3. Preview with `python3 -m http.server 8000` and open `http://localhost:8000/`.
 4. `git add . && git commit -m "Describe the change" && git push`
