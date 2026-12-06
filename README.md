@@ -17,11 +17,20 @@ converter and raw scrape are historical artifacts kept on the
 - `404.html` — custom not-found page
 - `check_site.py` — stdlib validator for links, structure, and contrast
 
-Generated pages already have one `<h1>`, a meta description, Open Graph tags,
-and non-filename alt text — keep those when editing by hand. `add_og_meta.py`
-is a one-time helper that backfilled the `og:` tags and wrote `sitemap.xml` /
-`robots.txt`; it is idempotent and safe to re-run after adding a page only if
-you also add that page to `sitemap.xml` (or regenerate both together).
+Generated pages already have one `<h1>`, a meta description, account-neutral
+Open Graph tags (`og:site_name`, `og:title`, `og:description`, `og:type`),
+and non-filename alt text — keep those when editing by hand.
+
+The site never hardcodes a deploy URL. Once your fork's Pages site is live,
+run the helper once with your own URL to add `og:url`, `og:image`,
+`sitemap.xml`, and `robots.txt`:
+
+```bash
+python3 add_og_meta.py --base https://<username>.github.io/<repo>
+```
+
+It is idempotent — re-run it after renaming pages or changing the base URL.
+Run it with no argument to strip those URL-dependent pieces instead.
 
 ### Slug ↔ season cheat sheet
 
